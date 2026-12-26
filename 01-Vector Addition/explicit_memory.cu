@@ -3,12 +3,10 @@
 #include <random>
 
 __global__ void vecadd(float *a,float* b,float *c,int N){
-  int rows = threadIdx.x+blockDim.x*blockIdx.x;
-  int cols = threadIdx.y+blockDim.y*blockIdx.y;
+  int i = threadIdx.x+blockDim.x*blockIdx.x;
 
-
-  if(rows<N && cols<N){
-    c[rows*N+cols]=a[rows*N+cols]+b[rows*N+cols];
+  if(i<N){
+    c[i]=a[i]+b[i];
   }
 }
 
@@ -19,16 +17,14 @@ void initvec(float *vec,int N){
   std::uniform_int_distribution<int> dist(0,99);
 
   for(int i=0;i<N;i++){
-    for(int j=0;j<N;j++){
-      vec[i+N*j]=dist(gen);
-    }
+      vec[i]=dist(gen);
   }
 }
 
 int main(){
 
   const int N=8;
-  const int size=N*N*sizeof(float);
+  const int size=N*sizeof(float);
 
   float *vec1,*vec2,*vec3;
 
@@ -50,18 +46,16 @@ int main(){
   cudaMemcpy(dev_vec1,vec1,size,cudaMemcpyDefault);
   cudaMemcpy(dev_vec2,vec2,size,cudaMemcpyDefault);
 
-  dim3 threads(4,4);
-  dim3 blocks(2,2);
+  int threadsPerBlock = 256;
+  int blocksPerGrid = (N + threadsPerBlock - 1) / threadsPerBlock;
 
-  vecadd<<<blocks,threads>>>(dev_vec1,dev_vec2,dev_vec3,N);
+  vecadd<<<blocksPerGrid,threadsPerBlock>>>(dev_vec1,dev_vec2,dev_vec3,N);
   cudaDeviceSynchronize();
 
   cudaMemcpy(vec3,dev_vec3,size,cudaMemcpyDefault);
 
   for(int i=0;i<N;i++){
-    for(int j=0;j<N;j++){
-      std::cout<<"element : "<<" = "<<vec3[j*N+i]<<"\n";
-    }
+      std::cout<<"element : "<<" = "<<vec3[i]<<"\n";
   }
 
   cudaFree(dev_vec1);
@@ -72,7 +66,6 @@ int main(){
   cudaFreeHost(vec3);
 
   return 0;
-}
 
 
 }
